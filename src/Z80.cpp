@@ -105,47 +105,45 @@ Z80::~Z80()
  */
 uint16_t Z80::setBus(void)
 {
-    uint16_t res;
-    bool nmi = bus_[NMIREQ];	// To detect an active edge.
+    const bool nmiWasActive = (bus_.in_ & NMIREQ) != 0;
+    uint16_t result;
 
+    if (bus_.in_ & BUSREQ)
+        bus_.out_ |= BUSACK;
 
-    if(bus_[BUSREQ])			// check for Bus request
-        bus_.out_  |= BUSACK; // accept bus request
-
-    do
+    for (;;)
     {
+        result = bus(bus_);
 
-        res = bus(bus_);		// Hand bus to outside, may be modified.
-       // Reset will be handled here.
-        while( bus_[RESET])
-            throw( Z80EXCEPTION(Z80Exception::EXZ_RESET));
+        const uint8_t input = bus_.in_;
+        if ((input & (RESET | BUSREQ | WAIT)) == 0 &&
+            (bus_.out_ & BUSACK) == 0)
+            break;
 
-        if(bus_[BUSREQ])			// check for Bus request
+        if (input & RESET)
+            throw Z80EXCEPTION(Z80Exception::EXZ_RESET);
+
+        if (input & BUSREQ)
         {
-            bus_.out_  |= BUSACK;
+            bus_.out_ |= BUSACK;
             continue;
         }
 
-        if(bus_[BUSACK])
+        if (bus_.out_ & BUSACK)
         {
-            bus_.out_  &= ~BUSACK;    // reset bus-ack
+            bus_.out_ &= ~BUSACK;
             continue;
         }
 
-        if(bus_[WAIT])		// check for WAIT
-        {
-            std::this_thread::yield();// usleep(10);
-            bus_.in_ &= ~WAIT;
-            continue;	// repeat as long as WAIT request is active.
-        }
+        // WAIT is sampled again by the external bus callback. Clearing the
+        // request here preserves the original one-wait-state behaviour.
+        std::this_thread::yield();
+        bus_.in_ &= ~WAIT;
+    }
 
-        break;
-    } while (1);
-
-
-    if(!nmi && bus_[NMIREQ])		// check for falling flank at NMI request
-        NMIF_ = 1;					// trigger NMI
-    return res;
+    if (!nmiWasActive && (bus_.in_ & NMIREQ))
+        NMIF_ = 1;
+    return result;
 }
 
 void Z80::busrequest(bool req)
@@ -387,6 +385,20 @@ bool Z80::cc_N(void) const { return chkf(FLAG_S);  }	// Negative
     &Z80::cc_P,
     &Z80::cc_N
 };
+
+bool Z80::testCondition(uint8_t conditionCode) const noexcept
+{
+    switch (conditionCode & 7) {
+    case 0: return !chkf(FLAG_Z);
+    case 1: return chkf(FLAG_Z);
+    case 2: return !chkf(FLAG_C);
+    case 3: return chkf(FLAG_C);
+    case 4: return !chkf(FLAG_P);
+    case 5: return chkf(FLAG_P);
+    case 6: return !chkf(FLAG_S);
+    default: return chkf(FLAG_S);
+    }
+}
 
 /*
  * Arithmetic functions
@@ -1085,7 +1097,12 @@ uint16_t Z80::DecodeCB(uint16_t pc)
 
     opc_t opc = m1(pc++);
 
-    return (this->*BaseCBX[opc.x])(opc, pc);
+    switch (opc.x) {
+    case 0: return DecodeBaseCBX0(opc, pc);
+    case 1: return DecodeBaseCBX1(opc, pc);
+    case 2: return DecodeBaseCBX2(opc, pc);
+    default: return DecodeBaseCBX3(opc, pc);
+    }
 }
 
 uint16_t Z80::DecodeED(uint16_t pc)
@@ -1097,8 +1114,26 @@ uint16_t Z80::DecodeED(uint16_t pc)
             pc = BaseEDX1Z(opc, pc);
             break;
         case 2:
-            if (opc.z <= 3 && opc.y >= 4)
-                pc = (this->*BlkTable[opc.y & 3][opc.z])(opc, pc);
+            if (opc.z <= 3 && opc.y >= 4) {
+                switch ((opc.y & 3) * 4 + opc.z) {
+                case 0: pc = blk_LDI(opc, pc); break;
+                case 1: pc = blk_CPI(opc, pc); break;
+                case 2: pc = blk_INI(opc, pc); break;
+                case 3: pc = blk_OUTI(opc, pc); break;
+                case 4: pc = blk_LDD(opc, pc); break;
+                case 5: pc = blk_CPD(opc, pc); break;
+                case 6: pc = blk_IND(opc, pc); break;
+                case 7: pc = blk_OUTD(opc, pc); break;
+                case 8: pc = blk_LDIR(opc, pc); break;
+                case 9: pc = blk_CPIR(opc, pc); break;
+                case 10: pc = blk_INIR(opc, pc); break;
+                case 11: pc = blk_OUTIR(opc, pc); break;
+                case 12: pc = blk_LDDR(opc, pc); break;
+                case 13: pc = blk_CPDR(opc, pc); break;
+                case 14: pc = blk_INDR(opc, pc); break;
+                default: pc = blk_OUTDR(opc, pc); break;
+                }
+            }
             break;
         case 0:
         case 3:
@@ -1122,8 +1157,7 @@ uint16_t Z80::Decode(void)
     pc = PC = regPC_.w;
     opc_t opc;
     condition_=false;
-    const uint8_t normalTStates = instructionTStates(PC, false);
-    const uint8_t alternateTStates = instructionTStates(PC, true);
+    const uint16_t timingPair = instructionTStatesPair(PC);
 
     if(IFFEI_) // last instruction was EI
     {
@@ -1178,21 +1212,44 @@ uint16_t Z80::Decode(void)
     do
     {
         busy_ = false;
-        regPC_.w  = pc = (this->*BaseX[opc.x])(opc, pc+1);
+        switch (opc.x) {
+        case 0: pc = DecodeBaseX0(opc, pc + 1); break;
+        case 1: pc = DecodeBaseX1(opc, pc + 1); break;
+        case 2: pc = DecodeBaseX2(opc, pc + 1); break;
+        default: pc = DecodeBaseX3(opc, pc + 1); break;
+        }
+        regPC_.w = pc;
         if(!busy_)	break;
         opc = m1(pc);
     }while(1);
 
-    const uint8_t completedTStates = condition_ ? alternateTStates : normalTStates;
+    const uint8_t completedTStates = condition_
+        ? static_cast<uint8_t>(timingPair >> 8)
+        : static_cast<uint8_t>(timingPair);
     tstates_.store(completedTStates, std::memory_order_relaxed);
-    tackt_.fetch_add(completedTStates, std::memory_order_relaxed);
-    ccount_.fetch_add(1, std::memory_order_relaxed);
+
+    // Decode()/step() and cputhread() are mutually exclusive writers. Using
+    // relaxed load/store avoids the locked read-modify-write instructions
+    // generated by fetch_add while keeping readers race-free.
+    tackt_.store(tackt_.load(std::memory_order_relaxed) + completedTStates,
+                 std::memory_order_relaxed);
+    ccount_.store(ccount_.load(std::memory_order_relaxed) + 1,
+                  std::memory_order_relaxed);
     return regPC_.w ;
 }
 
 uint16_t Z80::DecodeBaseX0(opc_t opc, uint16_t pc)
 {
-    return (this->*BaseX0Z[opc.z])(opc, pc);
+    switch (opc.z) {
+    case 0: return DecodeBaseX0Z0(opc, pc);
+    case 1: return DecodeBaseX0Z1(opc, pc);
+    case 2: return DecodeBaseX0Z2(opc, pc);
+    case 3: return DecodeBaseX0Z3(opc, pc);
+    case 4: return DecodeBaseX0Z4(opc, pc);
+    case 5: return DecodeBaseX0Z5(opc, pc);
+    case 6: return DecodeBaseX0Z6(opc, pc);
+    default: return DecodeBaseX0Z7(opc, pc);
+    }
 }
 
 uint16_t Z80::DecodeBaseX1(opc_t opc, uint16_t pc)
@@ -1227,12 +1284,30 @@ uint16_t Z80::DecodeBaseX1(opc_t opc, uint16_t pc)
 uint16_t Z80::DecodeBaseX2(opc_t opc, uint16_t pc)
 {
     // OPC: alu[y] r[z]
-    return (this->*Alutable[opc.y])(opc, pc);
+    switch (opc.y) {
+    case 0: return alu_ADD(opc, pc);
+    case 1: return alu_ADC(opc, pc);
+    case 2: return alu_SUB(opc, pc);
+    case 3: return alu_SBC(opc, pc);
+    case 4: return alu_AND(opc, pc);
+    case 5: return alu_XOR(opc, pc);
+    case 6: return alu_OR(opc, pc);
+    default: return alu_CP(opc, pc);
+    }
 }
 
 uint16_t Z80::DecodeBaseX3(opc_t opc, uint16_t pc)
 {
-    return (this->*BaseX3Z[opc.z])(opc, pc);
+    switch (opc.z) {
+    case 0: return DecodeBaseX3Z0(opc, pc);
+    case 1: return DecodeBaseX3Z1(opc, pc);
+    case 2: return DecodeBaseX3Z2(opc, pc);
+    case 3: return DecodeBaseX3Z3(opc, pc);
+    case 4: return DecodeBaseX3Z4(opc, pc);
+    case 5: return DecodeBaseX3Z5(opc, pc);
+    case 6: return DecodeBaseX3Z6(opc, pc);
+    default: return DecodeBaseX3Z7(opc, pc);
+    }
 }
 
 const Z80::decf Z80::BaseX[4] =
@@ -1267,7 +1342,7 @@ uint16_t Z80::DecodeBaseX0Z0(opc_t opc, uint16_t pc)
             case 5:
             case 6:
             case 7:
-                if (condition_=(this->*TableCC[opc.y - 4]) ())
+                if (condition_=testCondition(opc.y - 4))
                 {
                     pc = (int16_t)pc + dis(pc) + 1;
                 }
@@ -1510,7 +1585,7 @@ const Z80::decf Z80::BaseX0Z[8] =
 
 uint16_t Z80::DecodeBaseX3Z0(opc_t opc, uint16_t pc)
 {    // OPC: RET cc[y]
-    if (condition_=(this->*TableCC[opc.y])())
+    if (condition_=testCondition(opc.y))
     {
         pc = nn(regSP_.w);
         regSP_.w += 2;
@@ -1549,7 +1624,7 @@ uint16_t Z80::DecodeBaseX3Z1(opc_t opc, uint16_t pc)
 
 uint16_t Z80::DecodeBaseX3Z2(opc_t opc, uint16_t pc)
 {    // OPC: JP cc[y], nn
-    if (condition_=(this->*TableCC[opc.y])())
+    if (condition_=testCondition(opc.y))
     {
         pc = nn(pc);
     }
@@ -1601,7 +1676,7 @@ i8080jmp:
 
 uint16_t Z80::DecodeBaseX3Z4(opc_t opc, uint16_t pc)
 {	// OPC: CALL cc[y], nn
-    if (condition_=(this->*TableCC[opc.y])())
+    if (condition_=testCondition(opc.y))
     {
         regSP_.w -= 2;
         nn(regSP_.w, pc + 2);
@@ -1682,7 +1757,17 @@ uint16_t Z80::DecodeBaseCBX0(opc_t opc, uint16_t pc)
     // rx = (i?+d) if ix/iy selected;
     if (regpM_ != &regHL_[currp_] && opc.z != 6)
             r(opc.z, r(6, pc), pc);
-    uint16_t res = (this->*Rottable[opc.y])(opc, pc);
+    uint16_t res;
+    switch (opc.y) {
+    case 0: res = rot_RLC(opc, pc); break;
+    case 1: res = rot_RRC(opc, pc); break;
+    case 2: res = rot_RL(opc, pc); break;
+    case 3: res = rot_RR(opc, pc); break;
+    case 4: res = rot_SLA(opc, pc); break;
+    case 5: res = rot_SRA(opc, pc); break;
+    case 6: res = rot_SLL(opc, pc); break;
+    default: res = rot_SRL(opc, pc); break;
+    }
     if (regpM_ != &regHL_[currp_] && opc.z != 6)
             r(6, r(opc.z, pc), pc);
     return res;
@@ -1811,17 +1896,23 @@ void Z80::cputhread()
                 doreset();
             }
 
-            const uint64_t epoch = pacing_epoch_.load(std::memory_order_acquire);
             const double limitMHz = target_mhz_.load(std::memory_order_acquire);
-            const uint64_t ticks = tackt_.load(std::memory_order_relaxed);
 
-            if (epoch != activePacingEpoch || ticks < pacingStartTicks) {
-                pacingStart = pacing_clock::now();
-                pacingStartTicks = ticks;
-                activePacingEpoch = epoch;
-            }
-
+            // Unlimited mode is the performance-critical path. Do not call
+            // steady_clock::now() or load the pacing counters after every
+            // instruction when no limit is configured.
             if (limitMHz > 0.0) {
+                const uint64_t epoch =
+                    pacing_epoch_.load(std::memory_order_acquire);
+                const uint64_t ticks =
+                    tackt_.load(std::memory_order_relaxed);
+
+                if (epoch != activePacingEpoch || ticks < pacingStartTicks) {
+                    pacingStart = pacing_clock::now();
+                    pacingStartTicks = ticks;
+                    activePacingEpoch = epoch;
+                }
+
                 const double targetSeconds =
                     static_cast<double>(ticks - pacingStartTicks) /
                     (limitMHz * 1'000'000.0);
@@ -1831,9 +1922,6 @@ void Z80::cputhread()
                 const auto now = pacing_clock::now();
 
                 // Run in short bursts instead of sleeping after every opcode.
-                // This keeps the limiter accurate without making low clock
-                // rates expensive, and the condition variable keeps stop and
-                // live frequency changes responsive.
                 if (deadline - now >= minimumSleep) {
                     std::unique_lock<std::mutex> lock(pacing_mutex_);
                     pacing_cv_.wait_until(lock, deadline, [this, activePacingEpoch] {
@@ -1842,9 +1930,6 @@ void Z80::cputhread()
                                    activePacingEpoch;
                     });
                 }
-            } else {
-                pacingStart = pacing_clock::now();
-                pacingStartTicks = ticks;
             }
         }
     }while (!terminated_.load(std::memory_order_acquire));
@@ -1931,14 +2016,22 @@ uint8_t Z80::tstates(uint16_t pc)
 
 uint8_t Z80::instructionTStates(uint16_t pc, bool condition) const
 {
-    const uint8_t conditionColumn = condition ? 1 : 0;
-    const uint8_t cpuColumn = cputype_ == Intel8080 ? 2 : 0;
+    const uint16_t pair = instructionTStatesPair(pc);
+    return condition ? static_cast<uint8_t>(pair >> 8)
+                     : static_cast<uint8_t>(pair);
+}
+
+uint16_t Z80::instructionTStatesPair(uint16_t pc) const
+{
+    const auto pack = [](uint8_t normal, uint8_t alternate) noexcept {
+        return static_cast<uint16_t>(normal) |
+               (static_cast<uint16_t>(alternate) << 8);
+    };
+
     uint8_t opcode = rmem(pc++);
 
-    // On an 8080 the Z80 prefix bytes are ordinary opcodes.  Therefore the
-    // base table, including its dedicated 8080 timing columns, is sufficient.
     if (cputype_ == Intel8080)
-        return tackttbl_[0][opcode][cpuColumn + conditionColumn];
+        return pack(tackttbl_[0][opcode][2], tackttbl_[0][opcode][3]);
 
     unsigned indexPrefixCount = 0;
     while (opcode == 0xDD || opcode == 0xFD) {
@@ -1950,43 +2043,50 @@ uint8_t Z80::instructionTStates(uint16_t pc, bool condition) const
         if (opcode == 0xCB) {
             ++pc; // skip IX/IY displacement
             const uint8_t cbOpcode = rmem(pc);
-            const uint8_t indexedCbCycles =
-                ((cbOpcode >> 6) == 1) ? 20 : 23;
-            return static_cast<uint8_t>(indexedCbCycles
-                + 4 * (indexPrefixCount - 1));
+            const uint8_t cycles = ((cbOpcode >> 6) == 1) ? 20 : 23;
+            const uint8_t total = static_cast<uint8_t>(
+                cycles + 4 * (indexPrefixCount - 1));
+            return pack(total, total);
         }
 
         if (opcode == 0xED) {
             const uint8_t edOpcode = rmem(pc);
-            return static_cast<uint8_t>(
-                tackttbl_[3][edOpcode][conditionColumn]
-                + 4 * indexPrefixCount);
+            const uint8_t prefixCycles =
+                static_cast<uint8_t>(4 * indexPrefixCount);
+            return pack(
+                static_cast<uint8_t>(tackttbl_[3][edOpcode][0] + prefixCycles),
+                static_cast<uint8_t>(tackttbl_[3][edOpcode][1] + prefixCycles));
         }
 
-        const uint8_t indexedCycles =
-            tackttbl_[2][opcode][conditionColumn];
+        const uint8_t normalIndexed = tackttbl_[2][opcode][0];
+        const uint8_t alternateIndexed = tackttbl_[2][opcode][1];
 
-        // A value of four in the DD/FD table denotes an ignored prefix.  In
-        // that case the complete base instruction timing must be added.
-        if (indexedCycles == 4) {
-            return static_cast<uint8_t>(
-                tackttbl_[0][opcode][conditionColumn]
-                + 4 * indexPrefixCount);
+        if (normalIndexed == 4 && alternateIndexed == 4) {
+            const uint8_t prefixCycles =
+                static_cast<uint8_t>(4 * indexPrefixCount);
+            return pack(
+                static_cast<uint8_t>(tackttbl_[0][opcode][0] + prefixCycles),
+                static_cast<uint8_t>(tackttbl_[0][opcode][1] + prefixCycles));
         }
 
-        // The indexed table already includes one DD/FD prefix.  Every
-        // preceding repeated prefix adds another four T-states.
-        return static_cast<uint8_t>(
-            indexedCycles + 4 * (indexPrefixCount - 1));
+        const uint8_t repeatedPrefixCycles =
+            static_cast<uint8_t>(4 * (indexPrefixCount - 1));
+        return pack(
+            static_cast<uint8_t>(normalIndexed + repeatedPrefixCycles),
+            static_cast<uint8_t>(alternateIndexed + repeatedPrefixCycles));
     }
 
     switch (opcode) {
-    case 0xCB:
-        return tackttbl_[1][rmem(pc)][conditionColumn];
-    case 0xED:
-        return tackttbl_[3][rmem(pc)][conditionColumn];
+    case 0xCB: {
+        const uint8_t cbOpcode = rmem(pc);
+        return pack(tackttbl_[1][cbOpcode][0], tackttbl_[1][cbOpcode][1]);
+    }
+    case 0xED: {
+        const uint8_t edOpcode = rmem(pc);
+        return pack(tackttbl_[3][edOpcode][0], tackttbl_[3][edOpcode][1]);
+    }
     default:
-        return tackttbl_[0][opcode][conditionColumn];
+        return pack(tackttbl_[0][opcode][0], tackttbl_[0][opcode][1]);
     }
 }
 

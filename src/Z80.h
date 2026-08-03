@@ -252,6 +252,10 @@ private:
     uint16_t DecodeED(uint16_t pc);
     uint16_t DecodeXXCB(uint16_t pc);
 
+    // Calculate both timing paths in one opcode scan. The low byte is the
+    // normal/not-taken timing, the high byte the alternate/taken timing.
+    uint16_t instructionTStatesPair(uint16_t pc) const;
+
     // Calculate instruction timing without relying on memory after execution.
     uint8_t instructionTStates(uint16_t pc, bool condition) const;
 
@@ -381,6 +385,7 @@ private:
     bool cc_P(void) const;
     bool cc_N(void) const;
     static const cc TableCC[8];
+    bool testCondition(uint8_t conditionCode) const noexcept;
 
     // get register and register pair reference
     uint16_t &rp(int n);

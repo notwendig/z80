@@ -1,12 +1,19 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Z80 VERSION 1.2.0 LANGUAGES CXX)
+project(Z80 VERSION 1.3.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 option(Z80_BUILD_SHARED "Build the shared Z80 library" ON)
 option(Z80_BUILD_STATIC "Build the static Z80 library" ON)
+option(Z80_ENABLE_IPO "Enable interprocedural optimization in Release builds" OFF)
+
+
+if(Z80_ENABLE_IPO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT Z80_IPO_SUPPORTED OUTPUT Z80_IPO_ERROR)
+endif()
 
 if(NOT Z80_BUILD_SHARED AND NOT Z80_BUILD_STATIC)
     message(FATAL_ERROR "Enable at least one of Z80_BUILD_SHARED or Z80_BUILD_STATIC")
@@ -39,6 +46,12 @@ function(z80_configure_target target kind)
         VERSION ${PROJECT_VERSION}
         SOVERSION ${PROJECT_VERSION_MAJOR}
     )
+    if(Z80_ENABLE_IPO AND Z80_IPO_SUPPORTED)
+        set_property(TARGET ${target} PROPERTY
+            INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+        set_property(TARGET ${target} PROPERTY
+            INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE)
+    endif()
 endfunction()
 
 if(Z80_BUILD_SHARED)
