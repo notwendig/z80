@@ -1342,7 +1342,7 @@ uint16_t Z80::DecodeBaseX0Z0(opc_t opc, uint16_t pc)
             case 5:
             case 6:
             case 7:
-                if (condition_=testCondition(opc.y - 4))
+                if ((condition_=testCondition(opc.y - 4)))
                 {
                     pc = (int16_t)pc + dis(pc) + 1;
                 }
@@ -1585,7 +1585,7 @@ const Z80::decf Z80::BaseX0Z[8] =
 
 uint16_t Z80::DecodeBaseX3Z0(opc_t opc, uint16_t pc)
 {    // OPC: RET cc[y]
-    if (condition_=testCondition(opc.y))
+    if ((condition_=testCondition(opc.y)))
     {
         pc = nn(regSP_.w);
         regSP_.w += 2;
@@ -1624,7 +1624,7 @@ uint16_t Z80::DecodeBaseX3Z1(opc_t opc, uint16_t pc)
 
 uint16_t Z80::DecodeBaseX3Z2(opc_t opc, uint16_t pc)
 {    // OPC: JP cc[y], nn
-    if (condition_=testCondition(opc.y))
+    if ((condition_=testCondition(opc.y)))
     {
         pc = nn(pc);
     }
@@ -1676,7 +1676,7 @@ i8080jmp:
 
 uint16_t Z80::DecodeBaseX3Z4(opc_t opc, uint16_t pc)
 {	// OPC: CALL cc[y], nn
-    if (condition_=testCondition(opc.y))
+    if ((condition_=testCondition(opc.y)))
     {
         regSP_.w -= 2;
         nn(regSP_.w, pc + 2);
@@ -1987,26 +1987,39 @@ void Z80::mhzthread()
     mhz_.store(0.0, std::memory_order_relaxed);
     instsec_.store(0, std::memory_order_relaxed);
 }
-
 bool Z80::setPower(bool to)
 {
-    if(!to && isRunning())
-    {
+    if (!to) {
+        if (cpuid_ == nullptr) {
+            return false;
+        }
+
         terminated_.store(true, std::memory_order_release);
         pacing_cv_.notify_all();
-        join();
+
+        if (cpuid_->joinable()) {
+            cpuid_->join();
+        }
+
         delete cpuid_;
-        cpuid_=nullptr;
+        cpuid_ = nullptr;
+
         mhz_.store(0.0, std::memory_order_relaxed);
         instsec_.store(0, std::memory_order_relaxed);
+
+        return true;
     }
-    if(to && !isRunning())
-    {
-        doreset();
-        cpuid_=new std::thread(&Z80::cputhread,this);
-        usleep(10);
+
+    if (cpuid_ != nullptr) {
+        return false;
     }
-    return isRunning();
+
+    terminated_.store(false, std::memory_order_release);
+    doreset();
+
+    cpuid_ = new std::thread(&Z80::cputhread, this);
+
+    return true;
 }
 
 uint8_t Z80::tstates(uint16_t pc)

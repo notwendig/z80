@@ -117,7 +117,7 @@ public:
 
     // join to running thread if one.
     int join() {
-        if (cpuid_ && cpuid_->joinable())
+        if (isRunning() && cpuid_->joinable())
             cpuid_->join();
         return -1;
     }
