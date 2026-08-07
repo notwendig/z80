@@ -1,0 +1,18 @@
+* text=auto eol=lf
+
+*.cpp text eol=lf
+*.h text eol=lf
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.z80 text eol=lf
+
+*.pdf binary
+*.zip binary
+*.a binary
+*.so binary
+*.dll binary
+*.exe binary
