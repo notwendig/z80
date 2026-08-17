@@ -1886,6 +1886,7 @@ void Z80::cputhread()
         else
         {
             try{
+				//cout << *this << endl;
                 Decode();
             } catch (Z80Exception &ex)
             {
@@ -1901,6 +1902,7 @@ void Z80::cputhread()
             // Unlimited mode is the performance-critical path. Do not call
             // steady_clock::now() or load the pacing counters after every
             // instruction when no limit is configured.
+			#if 1
             if (limitMHz > 0.0) {
                 const uint64_t epoch =
                     pacing_epoch_.load(std::memory_order_acquire);
@@ -1931,6 +1933,7 @@ void Z80::cputhread()
                     });
                 }
             }
+			#endif
         }
     }while (!terminated_.load(std::memory_order_acquire));
 }
