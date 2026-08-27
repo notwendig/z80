@@ -57,7 +57,7 @@ typedef enum {
 class Z80 {
     friend class z80test;
 
-public:
+  public:
     // construct one instance and assign it's emulation type.
     Z80(cputype_t type = Zilog80);
 
@@ -65,18 +65,24 @@ public:
     virtual ~Z80();
 
     // Get versions c_string.
-    const char *version(void) const { return version_; }
-    const char *copyright(void) const { return copyright_; }
+    const char* version(void) const {
+        return version_;
+    }
+    const char* copyright(void) const {
+        return copyright_;
+    }
 
     // Headline (Labels) for the disassembler output.
-    static const char *const dis_label_;
+    static const char* const dis_label_;
 
     // Dump current cpu content on a stream.
-    friend ostream &operator<<(ostream &os, const Z80 &cpo);
+    friend ostream& operator<<(ostream& os, const Z80& cpo);
 
     // bypass bus-signals to read memory without any state reflection.
     // Used by the disassembler..
-    virtual uint8_t rmem(uint16_t /*addr*/) const { return 0xFF; }
+    virtual uint8_t rmem(uint16_t /*addr*/) const {
+        return 0xFF;
+    }
 
     // Set program counter and do one instruction.
     // Returns address of next instruction.
@@ -98,10 +104,14 @@ public:
     }
 
     // return current simulation type.
-    cputype_t isType() const { return cputype_; }
+    cputype_t isType() const {
+        return cputype_;
+    }
 
     // set simulation type.
-    void setType(cputype_t to) { cputype_ = to; }
+    void setType(cputype_t to) {
+        cputype_ = to;
+    }
 
     // get running state.
     // true if z80 thread is running.
@@ -125,14 +135,14 @@ public:
     // Some defines to make the implementation easier to read.
 
     /*
-   * Enumeration to access lower and higher part of a word register.
-   * Z80/8080 using little endian. Swap it if your hosts doesn't use le too.
-   */
+     * Enumeration to access lower and higher part of a word register.
+     * Z80/8080 using little endian. Swap it if your hosts doesn't use le too.
+     */
     enum { LSB, MSB };
 
     /*
-   * All internal Registers of the Z80/8080 are implemented by this union
-   */
+     * All internal Registers of the Z80/8080 are implemented by this union
+     */
     typedef union {
         uint16_t w;
         uint8_t b[2];
@@ -167,48 +177,112 @@ public:
     } flag_e;
 
     // Read Register and internal States
-    uint8_t A() const { return regAF_[curaf_].b[MSB]; }
-    uint8_t F() const { return regAF_[curaf_].b[LSB]; }
-    uint16_t AF() const { return regAF_[curaf_].w; }
+    uint8_t A() const {
+        return regAF_[curaf_].b[MSB];
+    }
+    uint8_t F() const {
+        return regAF_[curaf_].b[LSB];
+    }
+    uint16_t AF() const {
+        return regAF_[curaf_].w;
+    }
 
-    uint8_t B() const { return regBC_[currp_].b[MSB]; }
-    uint8_t C() const { return regBC_[currp_].b[LSB]; }
-    uint16_t BC() const { return regBC_[currp_].w; }
+    uint8_t B() const {
+        return regBC_[currp_].b[MSB];
+    }
+    uint8_t C() const {
+        return regBC_[currp_].b[LSB];
+    }
+    uint16_t BC() const {
+        return regBC_[currp_].w;
+    }
 
-    uint8_t D() const { return regDE_[currp_].b[MSB]; }
-    uint8_t E() const { return regDE_[currp_].b[LSB]; }
-    uint16_t DE() const { return regDE_[currp_].w; }
+    uint8_t D() const {
+        return regDE_[currp_].b[MSB];
+    }
+    uint8_t E() const {
+        return regDE_[currp_].b[LSB];
+    }
+    uint16_t DE() const {
+        return regDE_[currp_].w;
+    }
 
-    uint8_t H() const { return regHL_[currp_].b[MSB]; }
-    uint8_t L() const { return regHL_[currp_].b[LSB]; }
-    uint16_t HL() const { return regHL_[currp_].w; }
+    uint8_t H() const {
+        return regHL_[currp_].b[MSB];
+    }
+    uint8_t L() const {
+        return regHL_[currp_].b[LSB];
+    }
+    uint16_t HL() const {
+        return regHL_[currp_].w;
+    }
 
-    uint16_t AF_() const { return regAF_[1 - curaf_].w; }
-    uint16_t BC_() const { return regBC_[1 - currp_].w; }
-    uint16_t DE_() const { return regDE_[1 - currp_].w; }
-    uint16_t HL_() const { return regHL_[1 - currp_].w; }
+    uint16_t AF_() const {
+        return regAF_[1 - curaf_].w;
+    }
+    uint16_t BC_() const {
+        return regBC_[1 - currp_].w;
+    }
+    uint16_t DE_() const {
+        return regDE_[1 - currp_].w;
+    }
+    uint16_t HL_() const {
+        return regHL_[1 - currp_].w;
+    }
 
-    uint8_t XH() const { return regIX_.b[MSB]; }
-    uint8_t XL() const { return regIX_.b[LSB]; }
-    uint16_t IX() const { return regIX_.w; }
+    uint8_t XH() const {
+        return regIX_.b[MSB];
+    }
+    uint8_t XL() const {
+        return regIX_.b[LSB];
+    }
+    uint16_t IX() const {
+        return regIX_.w;
+    }
 
-    uint8_t YH() const { return regIY_.b[MSB]; }
-    uint8_t YL() const { return regIY_.b[LSB]; }
-    uint16_t IY() const { return regIY_.w; }
+    uint8_t YH() const {
+        return regIY_.b[MSB];
+    }
+    uint8_t YL() const {
+        return regIY_.b[LSB];
+    }
+    uint16_t IY() const {
+        return regIY_.w;
+    }
 
-    uint8_t MH() const { return regpM_->b[MSB]; }
-    uint8_t ML() const { return regpM_->b[LSB]; }
-    uint16_t M() const { return regpM_->w; }
+    uint8_t MH() const {
+        return regpM_->b[MSB];
+    }
+    uint8_t ML() const {
+        return regpM_->b[LSB];
+    }
+    uint16_t M() const {
+        return regpM_->w;
+    }
 
-    uint8_t I() const { return regIR_.b[MSB]; }
-    uint8_t R() const { return regIR_.b[LSB]; }
-    uint16_t IR() const { return regIR_.w; }
+    uint8_t I() const {
+        return regIR_.b[MSB];
+    }
+    uint8_t R() const {
+        return regIR_.b[LSB];
+    }
+    uint16_t IR() const {
+        return regIR_.w;
+    }
 
-    uint16_t PC() const { return regPC_.w; }
-    uint16_t SP() const { return regSP_.w; }
+    uint16_t PC() const {
+        return regPC_.w;
+    }
+    uint16_t SP() const {
+        return regSP_.w;
+    }
 
-    int_mode_t IM() const { return regIM_; }
-    uint8_t IFF() const { return IFF1_ | (IFF2_ << 1); }
+    int_mode_t IM() const {
+        return regIM_;
+    }
+    uint8_t IFF() const {
+        return IFF1_ | (IFF2_ << 1);
+    }
 
     uint8_t tstates(uint16_t pc);
 
@@ -228,6 +302,12 @@ public:
 
     uint64_t instsec() const noexcept;
 
+	bool trace(bool set){
+		bool old = trace_;
+		trace_=set;
+		return old;
+	}
+
   protected:
     unsigned curaf_; // Selected AF register
     unsigned currp_; // Selected 2nd register set
@@ -242,9 +322,9 @@ public:
     reg_t regSP_;    // Stack pointer
     reg_t regIR_;    // Interrupt vector and refresh counter.
 
-private:
-    static const char *const version_;
-    static const char *const copyright_;
+  private:
+    static const char* const version_;
+    static const char* const copyright_;
     // instruction decoders
     uint16_t Decode(void);
     uint16_t Decode(uint16_t pc);
@@ -258,6 +338,10 @@ private:
 
     // Calculate instruction timing without relying on memory after execution.
     uint8_t instructionTStates(uint16_t pc, bool condition) const;
+
+    // Determine the timing path selected by the current registers, flags and
+    // memory. Used by the trace disassembler before executing the instruction.
+    bool instructionUsesAlternateTiming(uint16_t pc) const;
 
     // bus interface wrapper.
     uint16_t setBus(void);
@@ -274,10 +358,10 @@ private:
     void doreset(void); // init to reset state
 
     /**
-   * \union opc
-   * \brief Upon establishing the opcode,
-   * the Z80's path of action is generally dictated by these values:
-   */
+     * \union opc
+     * \brief Upon establishing the opcode,
+     * the Z80's path of action is generally dictated by these values:
+     */
     typedef union opc {
         opc(uint8_t n = 0x76) : b(n) {}
         uint8_t b;
@@ -295,61 +379,63 @@ private:
 
     // Disassembler functions.
 
-    static const char *const dis_TableCC[8];
-    static const char *const dis_Alutable[8];
-    static const char *const dis_Rottable[8];
-    static const char *const dis_BlkTable[4][4];
+    static const char* const dis_TableCC[8];
+    static const char* const dis_Alutable[8];
+    static const char* const dis_Rottable[8];
+    static const char* const dis_BlkTable[4][4];
 
-    typedef string (Z80::*dis_decf)(opc_t opc, uint16_t &pc) const;
+    typedef string (Z80::*dis_decf)(opc_t opc, uint16_t& pc) const;
     static const dis_decf dis_BaseX[4];
     static const dis_decf dis_BaseCBX[4];
     static const dis_decf dis_BaseX0Z[8];
     static const dis_decf dis_BaseX3Z[8];
 
-    string dis_nn(uint16_t &pc) const;
-    string dis_n(uint16_t &pc) const;
-    string dis_dsp(uint16_t &pc) const;
-    string dis_d(uint16_t &pc) const;
-    string dis_alu_Opr(opc_t opc, uint16_t &pc) const;
-    string dis_rot_Opr(opc_t opc, uint16_t &pc) const;
-    string dis_BaseEDX1Z(opc_t opc, uint16_t &pc) const;
+    string dis_nn(uint16_t& pc) const;
+    string dis_n(uint16_t& pc) const;
+    string dis_dsp(uint16_t& pc) const;
+    string dis_d(uint16_t& pc) const;
+    string dis_alu_Opr(opc_t opc, uint16_t& pc) const;
+    string dis_rot_Opr(opc_t opc, uint16_t& pc) const;
+    string dis_BaseEDX1Z(opc_t opc, uint16_t& pc) const;
     string dis_rp(int n) const;
     string dis_rp2(int n) const;
-    string dis_r(uint8_t n, uint16_t &pc) const;
+    string dis_r(uint8_t n, uint16_t& pc) const;
 
-    string dis_DecodeDD(uint16_t &pc) const;
-    string dis_DecodeFD(uint16_t &pc) const;
-    string dis_DecodeCB(uint16_t &pc) const;
-    string dis_DecodeED(uint16_t &pc) const;
-    string dis_Decode(uint16_t &pc) const;
-    string dis_DecodeBaseX0(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX1(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX2(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z0(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z1(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z2(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z3(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z4(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z5(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z6(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX0Z7(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z0(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z1(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z2(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z3(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z4(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z5(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z6(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseX3Z7(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseCBX0(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseCBX1(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseCBX2(opc_t opc, uint16_t &pc) const;
-    string dis_DecodeBaseCBX3(opc_t opc, uint16_t &pc) const;
+    string dis_DecodeDD(uint16_t& pc) const;
+    string dis_DecodeFD(uint16_t& pc) const;
+    string dis_DecodeCB(uint16_t& pc) const;
+    string dis_DecodeED(uint16_t& pc) const;
+    string dis_Decode(uint16_t& pc) const;
+    string dis_DecodeBaseX0(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX1(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX2(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z0(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z1(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z2(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z3(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z4(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z5(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z6(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX0Z7(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z0(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z1(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z2(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z3(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z4(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z5(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z6(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseX3Z7(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseCBX0(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseCBX1(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseCBX2(opc_t opc, uint16_t& pc) const;
+    string dis_DecodeBaseCBX3(opc_t opc, uint16_t& pc) const;
 
     // read signed offset =displacement
-    int16_t dis(uint16_t pc) { return (int8_t)rd(pc); }
-
+    int16_t dis(uint16_t pc) {
+        return (int8_t)rd(pc);
+    }
+    bool trace_;
     // read word from memory
     uint16_t nn(uint16_t pc);
 
@@ -357,7 +443,7 @@ private:
     void nn(uint16_t pc, uint16_t data);
 
     // called on invalid opcodes
-    virtual uint16_t noni(const opc_t &opc, uint16_t pc) {
+    virtual uint16_t noni(const opc_t& opc, uint16_t pc) {
         // clog << "noni(" << hex << setfill('0') << setw(2) << opc.b << ", " <<
         // setw(4) << pc << ')';
         return regPC_.w + 1;
@@ -388,12 +474,12 @@ private:
     bool testCondition(uint8_t conditionCode) const noexcept;
 
     // get register and register pair reference
-    uint16_t &rp(int n);
-    uint16_t &rp2(int n);
-    uint8_t &r(uint8_t n, uint16_t &pc);
+    uint16_t& rp(int n);
+    uint16_t& rp2(int n);
+    uint8_t& r(uint8_t n, uint16_t& pc);
 
     // write to register or indirect indiziert r,(hl|ix+d|iy+d)
-    void r(uint8_t n, uint8_t d, uint16_t &pc);
+    void r(uint8_t n, uint8_t d, uint16_t& pc);
 
     // decoder tables
     typedef uint16_t (Z80::*decf)(opc_t opc, uint16_t pc);
@@ -476,13 +562,13 @@ private:
     static const uint8_t partab_[32];
     static const uint8_t tackttbl_[4][256][4];
 
-    reg_t *regpM_; // Not Peter Moosleitner it's the current HL/IX/IY selection
+    reg_t* regpM_; // Not Peter Moosleitner it's the current HL/IX/IY selection
 
     Z80Bus bus_; // The current CPU Bus state.
 
     std::atomic<uint64_t> ccount_; // instruction counter
     std::atomic<uint64_t> instsec_;
-    std::atomic<uint64_t> tackt_;  // T-state counter
+    std::atomic<uint64_t> tackt_; // T-state counter
     std::atomic<uint8_t> tstates_;
     std::atomic<double> mhz_;
     std::atomic<double> target_mhz_;
@@ -497,17 +583,17 @@ private:
     int_mode_t regIM_; // Current interrupt mode
 
     // the interface to the cpu environment.
-    virtual uint16_t bus(Z80Bus &iobus) = 0;
+    virtual uint16_t bus(Z80Bus& iobus) = 0;
 
     bool busy_;
     int16_t displacement_; // ix/iy offset (byte 3 of opcode)
 
     // cpu thread controll
     void cputhread();
-    std::thread *cpuid_; // cpu thread id.
+    std::thread* cpuid_; // cpu thread id.
     void mhzthread();
     std::atomic_bool mhzflg_;
-    std::thread *mhzid_; // mhz thread id.
+    std::thread* mhzid_; // mhz thread id.
     std::atomic_bool terminated_;
     std::mutex pacing_mutex_;
     std::condition_variable pacing_cv_;

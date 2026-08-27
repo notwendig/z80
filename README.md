@@ -7,7 +7,7 @@
 A C++20 Zilog Z80 CPU emulator/library with cycle-aware execution, static and shared
 library targets, installable CMake package metadata, and an optimized execution path.
 
-Current project version: **1.3.0**.
+Current project version: **1.3.1**.
 
 ## Features
 
@@ -123,6 +123,11 @@ package automatically.
 The companion `Z80test` repository performs independent timing validation across the
 documented and undocumented opcode spaces, including normal and alternate conditional
 paths.
+
+Trace/disassembler lines end with the instruction's actual timing path and the
+cumulative timing, for example `T=4 Total=128`. Conditional jumps, calls, returns and
+repeating block instructions are evaluated from the current CPU state, so only the
+path that will actually execute is shown.
 
 ```bash
 git clone --recurse-submodules https://github.com/notwendig/Z80test.git

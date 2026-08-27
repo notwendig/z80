@@ -801,6 +801,12 @@ ostream& operator <<(ostream& os, const Z80& cpu)
 {
 	string dis;
 	uint16_t pc = cpu.PC();
+	const uint16_t timing = cpu.instructionTStatesPair(pc);
+	const bool alternate_timing = cpu.instructionUsesAlternateTiming(pc);
+	const uint8_t opcode_tstates = alternate_timing
+		? static_cast<uint8_t>(timing >> 8)
+		: static_cast<uint8_t>(timing);
+	const uint64_t total_tstates = cpu.Clock();
 
 
 	os 	<< setfill('0') << hex << setw(4) << cpu.AF() << ',' << setw(8)
@@ -831,7 +837,11 @@ ostream& operator <<(ostream& os, const Z80& cpu)
 			os << hex << setw(2) << setfill('0') << (unsigned) cpu.rmem(i) << ' ';
 		else
 			os << "   ";
-	os << ": " << dis;
+	os << ": " << dis << "  T=" << dec << static_cast<unsigned>(opcode_tstates);
+
+	// The trace line describes the instruction at PC before it is executed.
+	// Therefore include that instruction in the displayed cumulative total.
+	os << "  Total=" << (total_tstates + opcode_tstates);
 	return os;
 }
 
