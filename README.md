@@ -1,5 +1,8 @@
 # Z80
 
+[Deutsch](README.de.md)
+
+
 [![CI](https://github.com/notwendig/z80/actions/workflows/ci.yml/badge.svg)](https://github.com/notwendig/z80/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/notwendig/z80/actions/workflows/codeql.yml/badge.svg)](https://github.com/notwendig/z80/actions/workflows/codeql.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](gpl-3.0.txt)
